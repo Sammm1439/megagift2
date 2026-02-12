@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MegaGift | Host Viewer</title>
+    <style>
+        body { background: #000; margin: 0; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+        video { width: 100vw; height: 100vh; object-fit: cover; }
+        .status { position: absolute; top: 10px; left: 10px; color: #00ff00; font-family: monospace; background: rgba(0,0,0,0.5); padding: 5px; }
+    </style>
+</head>
+<body>
+    <div class="status" id="status">WAITING FOR FEED...</div>
+    <video id="v" autoplay playsinline muted></video>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+
+        pc.ontrack = e => {
+            document.getElementById('v').srcObject = e.streams[0];
+            document.getElementById('status').innerText = "LIVE FEED ACTIVE";
+        };
+
+        socket.on('offer', async d => {
+            await pc.setRemoteDescription(d);
+            const a = await pc.createAnswer();
+            await pc.setLocalDescription(a);
+            socket.emit('answer', a);
+        });
+
+        socket.on('candidate', d => pc.addIceCandidate(d));
+        pc.onicecandidate = e => e.candidate && socket.emit('candidate', e.candidate);
+        
+        // Signal the sender to start if they are already active
+        socket.emit('request_stream');
+    </script>
+</body>
+</html>
